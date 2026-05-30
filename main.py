@@ -17,6 +17,15 @@ def R(theta=0):
         [math.sin(theta), math.cos(theta)]
     ])
 
+
+def map_range(x):
+    return 180 + (x - 1) * (270 - 180) / (100 - 1)
+    
+def map_inverse_range(x):
+    # Maps 1->100 to 360->270
+    return 360 + (x - 1) * (270 - 360) / (100 - 1)
+    
+
 def pivot(pos, colour='red'):
     int_pos = (int(pos[0]), int(pos[1]))
     pg.draw.circle(screen, colour, int_pos, 30)
@@ -60,7 +69,9 @@ def inverse_kinematics(x, y, base_x, base_y, L1, L2):
 
     cos_theta2 = (d**2 - (L1**2 + L2**2)) / (2 * L1 * L2)
     cos_theta2 = max(-1.0, min(1.0, cos_theta2))
-    theta2 = math.acos(cos_theta2)
+    theta2a = math.acos(cos_theta2)
+    theta2b = -theta2a
+
 
     phi = math.atan2(y, x)
     
@@ -69,11 +80,13 @@ def inverse_kinematics(x, y, base_x, base_y, L1, L2):
     alpha = math.acos(cos_alpha)
 
     shoulder_up = -(phi + alpha)
-    elbow_up = theta2  
+    shoulder_down = -(phi - alpha)
+    elbow_up = theta2a
 
     return {
         "elbow_angle_deg": math.degrees(elbow_up),
-        "shoulder_up_deg": math.degrees(shoulder_up)
+        "shoulder_up_deg": math.degrees(shoulder_up),
+        "shoulder_down_deg": math.degrees(shoulder_down)
     }
 
 slider_states = {}
@@ -154,7 +167,10 @@ def locate_point(x, y):
   
     a2 = inverse_kinematics(x, y, FIXED_BLUE2_POS[0], FIXED_BLUE2_POS[1], 200, 300)
     angle2 = map_inverse_range(y)
-    alink2 = vector(angle=(a2["shoulder_up_deg"]), length=200, pos=FIXED_BLUE2_POS, colour='blue')
+    alink2 = vector(angle=(a2["shoulder_down_deg"]), length=200, pos=FIXED_BLUE2_POS, colour='blue')
+    
+    pg.draw.line(screen, 'white', alink1, alink2, 3)
+    pivot((mouse_x, mouse_y), 'red')
     
     draw_ik_arm(alink2, alink1)
   
@@ -165,8 +181,8 @@ deltay = 5
 x = 0
 y = 0
 theta = 0
-r = 300
-locate_point(0, 0)
+r = 450
+
 while True:
     for ev in pg.event.get():
         if ev.type == QUIT:
@@ -176,24 +192,18 @@ while True:
             mouse_x, mouse_y = ev.pos
       
     screen.fill('black')
-    x += deltax
-    if x >= 100:
-      deltax = -deltax
-    elif x <= 1:
-      deltax = -deltax
     
-    y += deltay
-    if y >= 100:
-      deltay = -deltay
-    elif y <= 1:
-      deltay = -deltay
-    theta += 1
-    text = pg.font.Font(size=50)
-    text_surf = text.render(f'{mouse_x, mouse_y}', True, 'white')
-    text_rect = text_surf.get_rect(topleft=(50, 50))
+    pg.draw.circle(screen, 'red', BASE_POS, 200, 2)
+    pg.draw.circle(screen, 'red', (mouse_x, mouse_y), 300, 2)
+
+    pg.draw.circle(screen, 'cyan', FIXED_BLUE2_POS, 200, 2)
+    pg.draw.circle(screen, 'cyan', (mouse_x, mouse_y), 300, 2)
+    
+    theta += math.radians(1)
+    
     circle_x = (r * math.cos(theta)) + BASE_POS[0] + 100
     circle_y = (r * math.sin(theta)) + BASE_POS[1]
-    locate_point(mouse_x, mouse_y)       
-    screen.blit(text_surf, text_rect)
+    locate_point(circle_x, circle_y)       
+    
     clock.tick(60)
     pg.display.flip()
